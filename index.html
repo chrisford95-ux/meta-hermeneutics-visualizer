@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comparative Hermeneutics Workbench</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Comparative Hermeneutics Workbench</h1>
+      <span id="app-version" class="version-pill">v0.1.0</span>
+    </div>
+
+    <div class="topbar-controls">
+      <label class="inline-field">
+        <span class="field-label">Dataset</span>
+        <select id="preset-select" aria-label="Select preset dataset"></select>
+      </label>
+      <button id="btn-open-rubric" class="btn btn-secondary" type="button">5-Point Rubric</button>
+      <button id="btn-prompt-bridge" class="btn btn-secondary" type="button">LLM Prompt Bridge</button>
+      <button id="btn-import-json" class="btn btn-primary" type="button">Import JSON</button>
+      <button id="btn-export-json" class="btn btn-secondary" type="button">Export JSON</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left / Center: 3D Stage -->
+    <section class="stage-panel" aria-label="3D Hermeneutic Visualization">
+      <div class="stage-toolbar">
+        <div class="model-tabs" role="tablist" aria-label="Hermeneutic Model Variant">
+          <button id="tab-v1" class="tab-btn" data-model="v1" role="tab" type="button">
+            V1: Cognitive PCA
+            <span id="tab-v1-badge" class="tab-badge hidden">N/A</span>
+          </button>
+          <button id="tab-v2" class="tab-btn active" data-model="v2" role="tab" type="button">
+            V2: Method Cube
+          </button>
+          <button id="tab-v3" class="tab-btn" data-model="v3" role="tab" type="button">
+            V3: Locus Prism
+          </button>
+        </div>
+
+        <div id="camera-presets" class="camera-presets" aria-label="Camera View Presets"></div>
+      </div>
+
+      <div id="viewport-wrap" class="viewport-wrap">
+        <canvas id="scene-canvas"></canvas>
+        <div id="labels-layer" class="labels-layer" aria-hidden="true"></div>
+
+        <!-- Shown when active dataset omits V1 (secular null mode) -->
+        <div id="v1-empty-banner" class="v1-empty-banner hidden">
+          <h3>V1 (Cognitive-Epistemic PCA) Is Omitted for This Secular Dataset</h3>
+          <p>
+            All readers in this study set <code>v1: null</code> so transcendent alignment is not artificially forced onto a secular text.
+          </p>
+          <div class="banner-actions">
+            <button id="btn-jump-v2" class="btn btn-primary" type="button">Switch to V2: Method Cube</button>
+            <button id="btn-jump-v3" class="btn btn-secondary" type="button">Switch to V3: Locus Prism</button>
+          </div>
+        </div>
+
+        <!-- Always-available Visual Axis & Anchor Pole Key -->
+        <aside id="axis-key-overlay" class="axis-key-overlay" aria-label="Visual Dimension Key">
+          <div class="axis-key-header">
+            <strong id="axis-key-title">Dimension Key</strong>
+            <div class="axis-key-actions">
+              <button id="btn-key-rubric" class="link-btn" type="button">Rubric</button>
+              <button id="btn-toggle-key" class="link-btn" type="button" aria-expanded="true">Hide</button>
+            </div>
+          </div>
+          <div id="axis-key-body" class="axis-key-body"></div>
+        </aside>
+
+        <div class="viewport-hint">Drag to orbit · Scroll to zoom · Click any sphere to inspect</div>
+      </div>
+
+      <!-- Passage-Indexed Vector Controls (auto-hidden on 1-passage datasets) -->
+      <div id="passage-bar" class="passage-bar">
+        <div class="passage-endpoints">
+          <span id="p1-label-chip" class="passage-chip chip-p1">P1</span>
+          <span class="arrow-glyph">→</span>
+          <span id="p2-label-chip" class="passage-chip chip-p2">P2</span>
+        </div>
+
+        <div class="morph-controls">
+          <button id="btn-play-morph" class="btn btn-secondary btn-sm" type="button">Replay Shift</button>
+          <input
+            id="morph-slider"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value="100"
+            aria-label="Passage shift vector progress"
+          />
+          <span id="morph-readout" class="morph-readout">100% (P2)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Diagnostics & Reader Inspector -->
+    <aside class="inspector-panel" aria-label="Reader Inspector and Diagnostics">
+      <div class="card provenance-strip">
+        <span class="prov-item"><span class="prov-dot prov-canonical"></span>Canonical</span>
+        <span class="prov-item"><span class="prov-dot prov-reconstructed"></span>Reconstructed</span>
+        <span class="prov-item"><span class="prov-dot prov-exploratory"></span>Exploratory (u ≥ 0.25)</span>
+      </div>
+
+      <div id="advisory-banner" class="card advisory-banner hidden" role="status"></div>
+
+      <div class="card inspector-card">
+        <div class="card-header">
+          <h2>Reader Comparator</h2>
+          <span id="project-domain-tag" class="meta-pill">domain</span>
+        </div>
+
+        <div class="compare-selectors">
+          <label class="stack-field">
+            <span class="field-label">Primary Reader (A)</span>
+            <select id="reader-select"></select>
+          </label>
+          <label class="stack-field">
+            <span class="field-label">Compare Against (B)</span>
+            <select id="compare-select"></select>
+          </label>
+        </div>
+
+        <div id="reader-meta" class="reader-meta"></div>
+        <div id="distance-readout" class="distance-readout"></div>
+
+        <div class="evidence-tabs">
+          <button id="ev-tab-p1" class="mini-tab active" data-passage="P1" type="button">P1 Evidence</button>
+          <button id="ev-tab-p2" class="mini-tab" data-passage="P2" type="button">P2 Evidence</button>
+        </div>
+        <div id="evidence-box" class="evidence-box"></div>
+      </div>
+
+      <div class="card elasticity-card">
+        <div class="card-header">
+          <h2 id="elasticity-heading">Passage Shift Elasticity (||Δv||)</h2>
+        </div>
+        <div id="elasticity-list" class="elasticity-list"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Modal 1: Full 5-Point Anchored Rubric Reference -->
+  <div id="modal-rubric" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rubric-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="rubric-modal-title">5-Point Anchored Interpretation Key &amp; Scoring Rubric</h2>
+        <button class="btn-icon" data-close-modal="modal-rubric" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-subtabs" id="rubric-tabs">
+        <button class="mini-tab active" data-rubric-tab="v1" type="button">V1: Cognitive PCA</button>
+        <button class="mini-tab" data-rubric-tab="v2" type="button">V2: Method Cube</button>
+        <button class="mini-tab" data-rubric-tab="v3" type="button">V3: Locus Prism</button>
+        <button class="mini-tab" data-rubric-tab="provenance" type="button">Provenance Tiers</button>
+      </div>
+      <div id="rubric-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Copyable LLM Prompt Bridge -->
+  <div id="modal-prompt" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="prompt-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="prompt-modal-title">LLM Prompt Bridge (Evidence-First JSON Generator)</h2>
+        <button class="btn-icon" data-close-modal="modal-prompt" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro">
+          Generate a rubric-locked prompt for any frontier LLM. Always include at least <strong>2 canonical benchmark readers</strong> when testing an exploratory or novel stance.
+        </p>
+
+        <div class="form-grid">
+          <label class="stack-field">
+            <span class="field-label">Study / Project Title</span>
+            <input id="prompt-project" type="text" value="Custom Hermeneutics Study" />
+          </label>
+          <label class="stack-field">
+            <span class="field-label">Domain</span>
+            <select id="prompt-domain">
+              <option value="biblical_exegesis">Biblical / Scriptural Exegesis</option>
+              <option value="constitutional_law">Constitutional / Legal Interpretation</option>
+              <option value="literary_criticism">Literary Criticism</option>
+              <option value="philosophical_texts">Philosophical Texts</option>
+              <option value="custom">Custom Domain</option>
+            </select>
+          </label>
+          <label class="stack-field">
+            <span class="field-label">Passage 1 Crux (Required — P1)</span>
+            <input id="prompt-p1" type="text" placeholder="e.g., Gen 27:19 (Jacob's deception)" />
+          </label>
+          <label class="stack-field">
+            <span class="field-label">Passage 2 Crux (Optional — P2, max 2 passages)</span>
+            <input id="prompt-p2" type="text" placeholder="Leave blank for 1-passage static study" />
+          </label>
+        </div>
+
+        <label class="stack-field">
+          <span class="field-label">Readers / Schools to Score (one per line; optionally tag canonical, reconstructed, or exploratory)</span>
+          <textarea id="prompt-readers" rows="4" placeholder="John Calvin (canonical)&#10;Hans Frei (canonical)&#10;My Novel Reading (exploratory)"></textarea>
+        </label>
+
+        <label class="checkbox-field">
+          <input id="prompt-secular-v1" type="checkbox" />
+          <span>Secular Text Mode: instruct LLM to output <code>"v1": null</code> (skip Transcendent Alignment)</span>
+        </label>
+
+        <div class="modal-actions">
+          <button id="btn-generate-prompt" class="btn btn-secondary" type="button">Refresh Prompt</button>
+          <button id="btn-copy-prompt" class="btn btn-primary" type="button">Copy Prompt to Clipboard</button>
+          <span id="copy-status" class="copy-status"></span>
+        </div>
+
+        <textarea id="prompt-output" class="code-output" rows="12" readonly aria-label="Generated LLM prompt"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Pre-Flight JSON Importer -->
+  <div id="modal-import" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="import-modal-title">Import &amp; Pre-Flight Validate JSON</h2>
+        <button class="btn-icon" data-close-modal="modal-import" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro">
+          Paste LLM JSON output (Markdown code fences are stripped automatically) or load a <code>.json</code> file. Pre-Flight enforces the <code>0.25</code> exploratory uncertainty floor, 2-passage cap, <code>[-1, 1]</code> bounds, and simplex sum normalization.
+        </p>
+
+        <div class="import-file-row">
+          <input id="import-file" type="file" accept=".json,application/json" />
+          <button id="btn-load-current-json" class="btn btn-secondary btn-sm" type="button">Load Active Study JSON</button>
+        </div>
+
+        <textarea id="import-textarea" class="code-output" rows="11" placeholder="Paste Schema v1.0 JSON here..."></textarea>
+
+        <div class="modal-actions">
+          <button id="btn-run-validate" class="btn btn-primary" type="button">Validate &amp; Load into Workbench</button>
+        </div>
+
+        <div id="preflight-output" class="preflight-output hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
