@@ -17,6 +17,138 @@ export function stripCodeFences(rawText) {
   return s;
 }
 
+export function sanitizeJsonText(rawText) {
+  let out = '';
+  let inString = false;
+  let openedWithSmartQuote = false;
+  let escaped = false;
+  let fixedControlChars = 0;
+  let fixedSmartQuotes = 0;
+
+  const isSmartDouble = (ch) =>
+    ch === '\u201C' || ch === '\u201D' || ch === '\u201E' || ch === '\u201F';
+
+  // Pass 1: repair smart double quotes and raw control characters inside strings
+  for (let i = 0; i < rawText.length; i++) {
+    const ch = rawText[i];
+    const code = rawText.charCodeAt(i);
+
+    if (!inString) {
+      if (ch === '"') {
+        inString = true;
+        openedWithSmartQuote = false;
+        out += ch;
+      } else if (isSmartDouble(ch)) {
+        inString = true;
+        openedWithSmartQuote = true;
+        fixedSmartQuotes++;
+        out += '"';
+      } else {
+        out += ch;
+      }
+      continue;
+    }
+
+    if (escaped) {
+      out += ch;
+      escaped = false;
+      continue;
+    }
+
+    if (ch === '\\') {
+      out += ch;
+      escaped = true;
+      continue;
+    }
+
+    if (ch === '"' && !openedWithSmartQuote) {
+      inString = false;
+      out += ch;
+      continue;
+    }
+
+    if (isSmartDouble(ch)) {
+      fixedSmartQuotes++;
+      if (openedWithSmartQuote) {
+        inString = false;
+        openedWithSmartQuote = false;
+        out += '"';
+      } else {
+        out += '\\"';
+      }
+      continue;
+    }
+
+    if (code < 0x20) {
+      fixedControlChars++;
+      if (ch === '\r' && rawText[i + 1] === '\n') i++;
+      if ((ch === '\n' || ch === '\r' || ch === '\t') && out.length > 0 && !out.endsWith(' ')) {
+        out += ' ';
+      }
+      continue;
+    }
+
+    out += ch;
+  }
+
+  // Pass 2: strip trailing commas before } or ] outside strings
+  let cleaned = '';
+  let fixedTrailingCommas = 0;
+  inString = false;
+  escaped = false;
+
+  for (let i = 0; i < out.length; i++) {
+    const ch = out[i];
+    if (inString) {
+      cleaned += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      cleaned += ch;
+      continue;
+    }
+
+    if (ch === ',') {
+      let j = i + 1;
+      while (j < out.length && /\s/.test(out[j])) j++;
+      if (out[j] === '}' || out[j] === ']') {
+        fixedTrailingCommas++;
+        continue;
+      }
+    }
+
+    cleaned += ch;
+  }
+
+  return {
+    text: cleaned,
+    fixedControlChars,
+    fixedSmartQuotes,
+    fixedTrailingCommas
+  };
+}
+
+function buildSyntaxSnippet(text, errMsg) {
+  const posMatch = errMsg.match(/position\s+(\d+)/i);
+  if (!posMatch) return '';
+  const pos = Number(posMatch[1]);
+  if (!Number.isFinite(pos)) return '';
+  const start = Math.max(0, pos - 40);
+  const end = Math.min(text.length, pos + 40);
+  const before = text.slice(start, pos).replace(/\r?\n/g, '↵');
+  const after = text.slice(pos, end).replace(/\r?\n/g, '↵');
+  return ` Near: "...${before} → ${after}..."`;
+}
+
 export function mergeModelsConfig(rawModels) {
   const merged = structuredClone(DEFAULT_MODELS);
   if (!rawModels || typeof rawModels !== 'object') return merged;
@@ -102,13 +234,30 @@ export function validateDataset(rawInput) {
     if (!cleaned) {
       return { ok: false, dataset: null, errors: ['Input is empty.'], repairs, warnings };
     }
+    const sanitized = sanitizeJsonText(cleaned);
+    if (sanitized.fixedControlChars > 0) {
+      repairs.push(
+        `Repaired ${sanitized.fixedControlChars} raw line break/control character(s) inside JSON strings.`
+      );
+    }
+    if (sanitized.fixedSmartQuotes > 0) {
+      repairs.push(
+        `Converted ${sanitized.fixedSmartQuotes} smart/curly double quote(s) into valid JSON quotes.`
+      );
+    }
+    if (sanitized.fixedTrailingCommas > 0) {
+      repairs.push(
+        `Removed ${sanitized.fixedTrailingCommas} trailing comma(s) before closing braces/brackets.`
+      );
+    }
     try {
-      data = JSON.parse(cleaned);
+      data = JSON.parse(sanitized.text);
     } catch (err) {
+      const snippet = buildSyntaxSnippet(sanitized.text, err.message);
       return {
         ok: false,
         dataset: null,
-        errors: [`Malformed JSON syntax: ${err.message}`],
+        errors: [`Malformed JSON syntax: ${err.message}${snippet}`],
         repairs,
         warnings
       };
