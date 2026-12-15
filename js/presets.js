@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v0.1.0';
+export const APP_VERSION = 'v0.2.1';
 export const EXPLORATORY_UNCERTAINTY_FLOOR = 0.25;
 export const MAX_PASSAGES = 2;
 
@@ -36,12 +36,45 @@ export const PROVENANCE_TIERS = {
   }
 };
 
+export const REGISTER_MODES = {
+  wooden_surface: {
+    label: 'Wooden Surface',
+    color: '#94a3b8',
+    desc: 'Flat literal decoding; treats idioms, poetic metaphor, or hyperbole as bare surface report.'
+  },
+  plain_rhetorical: {
+    label: 'Plain Rhetorical',
+    color: '#38bdf8',
+    desc: 'Single intended meaning decoded through ordinary prose or genre-appropriate metaphor, hyperbole, and accommodation.'
+  },
+  typological_dual: {
+    label: 'Typological Dual',
+    color: '#34d399',
+    desc: 'Preserves the primary historical or textual sense while linking it to a bounded figural or canonical correspondence.'
+  },
+  midrashic_polysemy: {
+    label: 'Layered Polysemy',
+    color: '#fbbf24',
+    desc: 'Reads multiple simultaneous authoritative registers (e.g., peshat + derash, structural irony, or doctrinal synthesis).'
+  },
+  allegorical_override: {
+    label: 'Allegorical Override',
+    color: '#c084fc',
+    desc: 'Allows spiritual, doctrinal, or philosophical allegory to supersede or dissolve surface textual tension.'
+  },
+  indeterminate_play: {
+    label: 'Indeterminate Play',
+    color: '#fb7185',
+    desc: 'Treats signifiers or legal/textual doctrines as structurally open, unstable, or resistant to fixed closure.'
+  }
+};
+
 export const DEFAULT_MODELS = {
   v1: {
     id: 'v1',
     engine: 'cube',
     label: 'V1: Cognitive-Epistemic PCA',
-    subtitle: 'Who is the reader — transcendent alignment, interpretive fluidity, and epistemic openness.',
+    subtitle: 'Who is the reader — transcendent alignment, linguistic/cognitive mode, and epistemic openness.',
     axes: [
       {
         key: 'c1',
@@ -60,17 +93,17 @@ export const DEFAULT_MODELS = {
       },
       {
         key: 'c2',
-        title: 'Interpretive Fluidity',
-        neg: 'Forensic Literalism',
-        pos: 'Symbolic Fluidity',
-        shortNeg: 'Literal (-)',
-        shortPos: 'Symbolic (+)',
+        title: 'Linguistic / Cognitive Mode',
+        neg: 'Wooden Surface Reading',
+        pos: 'Rhetorical & Symbolic Fluency',
+        shortNeg: 'Wooden (-)',
+        shortPos: 'Rhetorical (+)',
         anchors: [
-          { score: '-1.0', name: 'Rigid Forensic Literalism', desc: 'Reads the text strictly as a flat, single-layer factual report; rejects figurative meaning.' },
-          { score: '-0.5', name: 'Plain-Sense Preference', desc: 'Strongly prioritizes surface historical/factual meaning; allows rare, tightly bounded metaphors.' },
-          { score: '0.0', name: 'Mixed / Narrative Realism', desc: 'Balances surface realistic reading with selective structural or typological depth.' },
-          { score: '+0.5', name: 'Structural / Canonical Fluidity', desc: 'Reads across editorial layers, literary ironies, and evolving communal traditions.' },
-          { score: '+1.0', name: 'Maximal Symbolic / Apophatic Depth', desc: 'Treats textual language as radically polyvalent, pointing beyond finite propositions.' }
+          { score: '-1.0', name: 'Wooden Forensic Literalism', desc: 'Decodes every phrase as flat, single-plane journalism; reads poetic metaphor, idiom, and hyperbole literally.' },
+          { score: '-0.5', name: 'Constrained Surface Reading', desc: 'Relies heavily on direct surface prose; recognizes only unmistakable, explicitly flagged figures of speech.' },
+          { score: '0.0', name: 'Disciplined Rhetorical Realism', desc: 'Reads narrative realistically while comfortably decoding genre conventions, irony, and divine accommodation.' },
+          { score: '+0.5', name: 'High Rhetorical & Figural Fluency', desc: 'Moves fluidly across poetic metaphor, structural irony, acoustic wordplay, and canonical imagery.' },
+          { score: '+1.0', name: 'Maximal Symbolic / Apophatic Fluency', desc: 'Treats textual language as radically figurative, poetic, or apophatic, pointing beyond finite propositions.' }
         ]
       },
       {
@@ -95,7 +128,7 @@ export const DEFAULT_MODELS = {
     id: 'v2',
     engine: 'cube',
     label: 'V2: Method-Boundary Cube',
-    subtitle: 'What exegetical rules govern the reading — normative claim, semantic register, and borders.',
+    subtitle: 'What exegetical rules govern the reading — normative claim, referential multiplicity, and borders.',
     axes: [
       {
         key: 'a1',
@@ -114,17 +147,17 @@ export const DEFAULT_MODELS = {
       },
       {
         key: 'a2',
-        title: 'Semantic Register',
-        neg: 'Univocal',
-        pos: 'Polysemic',
-        shortNeg: 'Univocal (-)',
-        shortPos: 'Polysemic (+)',
+        title: 'Referential Multiplicity',
+        neg: 'Single Intended Sense',
+        pos: 'Multi-Level Polysemy',
+        shortNeg: 'Single Sense (-)',
+        shortPos: 'Multi-Level (+)',
         anchors: [
-          { score: '-1.0', name: 'Strict Univocality', desc: 'Assumes one fixed, single-plane surface meaning (whether defended as fact or debunked as error).' },
-          { score: '-0.5', name: 'Grammatical Plain Sense', desc: 'Anchors meaning in a single primary grammatical-historical sense, resisting allegorical layers.' },
-          { score: '0.0', name: 'Balanced Dual-Register', desc: 'Holds surface narrative realism alongside disciplined figural or structural resonance (e.g., Frei).' },
-          { score: '+0.5', name: 'Layered Polysemy', desc: 'Actively reads simultaneous grammatical, ironic, midrashic, or canonical registers (e.g., Rashi, Alter).' },
-          { score: '+1.0', name: 'Maximal Polysemy', desc: 'Allows spiritual allegory, wordplay, or signifier-play to override surface contradictions (e.g., Augustine).' }
+          { score: '-1.0', name: 'Strict Single Referent', desc: 'Enforces one closed meaning with zero layering; rejects typology, secondary fulfillment, or double entendre.' },
+          { score: '-0.5', name: 'Plain Rhetorical Sense', desc: 'One intended meaning decoded via ordinary prose OR genre-appropriate poetic metaphor and accommodation (e.g., Calvin on Gen 27 & Ps 18).' },
+          { score: '0.0', name: 'Bounded Dual-Level Correspondence', desc: 'Historical/surface sense remains intact while supporting one disciplined figural or canonical resonance (e.g., Frei, Calvin on Gen 32).' },
+          { score: '+0.5', name: 'Structured Multi-Level Polysemy', desc: 'Two or more simultaneous authoritative senses coexist without erasing the surface (e.g., Calvin on Ps 22, Rashi’s peshat + derash).' },
+          { score: '+1.0', name: 'Maximal / Overriding Polysemy', desc: 'Spiritual allegory or boundless signifier play overrides or dissolves surface coherence (e.g., Augustine on Gen 27, Deconstruction).' }
         ]
       },
       {
@@ -200,15 +233,17 @@ export const PRESETS = {
         human_audited: true,
         passages: {
           P1: {
+            register_mode: 'midrashic_polysemy',
             evidence: 'Splits Gen 27:19 syntactically ("It is I; Esau is your firstborn") via Midrash to absolve Jacob of lying, reading Jacob/Esau typologically as Israel vs. Rome.',
-            axis_rationale: 'Maximal binding authority (+0.95), layered peshat/derash polysemy (+0.70), deep intratextual Torah boundaries (-0.85); splits locus evenly between Hebrew grammar (0.45) and Israelite survival (0.45).',
-            v1: [0.90, 0.55, -0.60],
+            axis_rationale: 'V1: high rhetorical/grammatical fluency (+0.60). V2: binding authority (+0.95), structured peshat/derash multiplicity (+0.70), closed Torah boundaries (-0.85). V3: balanced Inside (0.45) and In Front (0.45).',
+            v1: [0.90, 0.60, -0.60],
             v2: [0.95, 0.70, -0.85],
             v3: [0.10, 0.45, 0.45, 0.95]
           },
           P2: {
+            register_mode: 'midrashic_polysemy',
             evidence: 'Identifies the nocturnal opponent via Midrash as Esau’s guardian angel and connects the displaced hip sinew directly to halakhic dietary law.',
-            axis_rationale: 'Method-invariant shift (||Δv|| = 0.16): deepens polysemic midrashic layering (+0.85) and shifts slightly toward communal halakhic application in front of the text (0.55).',
+            axis_rationale: 'Method-invariant shift (||Δv|| = 0.16): deepens layered midrashic multiplicity (+0.85) and nudges locus toward communal halakhic application in front of the text (0.55).',
             v1: [0.90, 0.75, -0.65],
             v2: [0.95, 0.85, -0.90],
             v3: [0.05, 0.40, 0.55, 0.95]
@@ -224,13 +259,15 @@ export const PRESETS = {
         human_audited: true,
         passages: {
           P1: {
+            register_mode: 'allegorical_override',
             evidence: 'In Contra Mendacium declares Jacob’s disguise "not a lie, but a mystery" — prefiguring Christ taking on sinful humanity and the Gentile Church inheriting the elder’s blessing.',
-            axis_rationale: 'Maximal authority (+0.95) and allegorical polysemy (+0.90), moderately permeable (-0.35) through Neoplatonic philosophical ethics; anchored in ecclesial meaning in front of the text (0.70).',
-            v1: [0.90, 0.85, -0.40],
+            axis_rationale: 'V1: maximal symbolic fluency (+0.90). V2: overriding allegorical multiplicity (+0.90), moderately permeable (-0.35) through Neoplatonic ethics. V3: ecclesial meaning in front of the text (0.70).',
+            v1: [0.90, 0.90, -0.40],
             v2: [0.95, 0.90, -0.35],
             v3: [0.10, 0.20, 0.70, 0.95]
           },
           P2: {
+            register_mode: 'typological_dual',
             evidence: 'Reads Jacob’s blessing and permanent limp as Christological typology of Israel both blessed and weakened alongside the emergent Church.',
             axis_rationale: 'Method-invariant (||Δv|| = 0.16): pulls slightly more intratextual (-0.50) and centers even further on ecclesial meaning in front of the text (0.80).',
             v1: [0.90, 0.90, -0.45],
@@ -248,17 +285,19 @@ export const PRESETS = {
         human_audited: true,
         passages: {
           P1: {
+            register_mode: 'plain_rhetorical',
             evidence: 'Commentary on Genesis 27 explicitly rejects Augustine’s allegory; condemns Jacob and Rebekah’s deception as real sin of impatience overruled by sovereign election.',
-            axis_rationale: 'Maximal authority (+0.95) paired with strongly univocal plain sense (-0.70) and Sola Scriptura boundaries (-0.60); anchored behind the text in Moses’s historical intent (0.65).',
-            v1: [0.90, -0.65, -0.75],
-            v2: [0.95, -0.70, -0.60],
+            axis_rationale: 'V1: disciplined humanist rhetorical realism (-0.15, not wooden literalism). V2: single intended moral-historical referent (-0.65) inside Sola Scriptura (-0.60). V3: Moses’s historical intent behind text (0.65).',
+            v1: [0.90, -0.15, -0.75],
+            v2: [0.95, -0.65, -0.60],
             v3: [0.65, 0.25, 0.10, 0.90]
           },
           P2: {
-            evidence: 'Commentary on Genesis 32 rejects a flat literal reading of Jacob overpowering Almighty God; reframes combat as a figurative spiritual trial testing every believer’s faith.',
-            axis_rationale: 'Major genre-elasticity jump (+0.95 on V2 register to +0.25) and dramatic V3 shift from historical origins (0.25) toward universal pastoral application in front of the text (0.50).',
-            v1: [0.90, 0.20, -0.55],
-            v2: [0.95, 0.25, -0.55],
+            register_mode: 'typological_dual',
+            evidence: 'Commentary on Genesis 32 rejects a flat literal reading of Jacob overpowering Almighty God; reframes combat as a visionary spiritual trial testing every believer’s faith.',
+            axis_rationale: 'V1: activates rhetorical accommodation (+0.35). V2: jumps +0.80 along Referential Multiplicity (+0.15) into dual-level historical vision + paradigm of faith. V3: shifts toward pastoral application (0.50).',
+            v1: [0.90, 0.35, -0.55],
+            v2: [0.95, 0.15, -0.55],
             v3: [0.25, 0.25, 0.50, 0.90]
           }
         }
@@ -272,15 +311,17 @@ export const PRESETS = {
         human_audited: true,
         passages: {
           P1: {
+            register_mode: 'typological_dual',
             evidence: 'Reads Genesis 27 as unsubstitutable "realistic, history-like narrative": meaning resides strictly in the interplay of flawed characters and divine promise.',
-            axis_rationale: 'High intratextual authority (+0.85, -0.50) sitting in the balanced dual-register pocket (+0.25) between forensic literalism and allegory; strongly anchored inside the text (0.80).',
+            axis_rationale: 'V1: nuanced narrative realism (+0.35). V2: bounded dual-level correspondence (+0.25) with intratextual borders (-0.50). V3: strongly anchored inside the text (0.80).',
             v1: [0.80, 0.35, 0.15],
             v2: [0.85, 0.25, -0.50],
             v3: [0.05, 0.80, 0.15, 0.85]
           },
           P2: {
+            register_mode: 'typological_dual',
             evidence: 'Maintains realistic narrative rendering while allowing the text’s deliberately elusive pronouns ("a man" / "God") to widen figural coherence.',
-            axis_rationale: 'Small, disciplined shift (||Δv|| = 0.21) toward richer figural resonance (+0.45) while holding locus firmly inside the text (0.75).',
+            axis_rationale: 'Disciplined shift (||Δv|| = 0.21) toward richer figural correspondence (+0.45) while holding locus firmly inside the text (0.75).',
             v1: [0.80, 0.50, 0.20],
             v2: [0.85, 0.45, -0.55],
             v3: [0.05, 0.75, 0.20, 0.85]
@@ -296,13 +337,15 @@ export const PRESETS = {
         human_audited: true,
         passages: {
           P1: {
+            register_mode: 'midrashic_polysemy',
             evidence: 'Reads Genesis 27 as artfully crafted historicized prose fiction driven by Hebrew Leitwörter (bekhorah/berakhah, voice), reticent psychology, and ironic foreshadowing.',
-            axis_rationale: 'Non-binding yet sympathetic critical distance (-0.35), high literary polysemy (+0.85), strong intertextual comparison (+0.70); anchored inside the prose structure (0.75).',
-            v1: [-0.30, 0.80, 0.75],
+            axis_rationale: 'V1: maximal literary/rhetorical fluency (+0.85). V2: critical distance (-0.35), layered ironic multiplicity (+0.85), strong intertextuality (+0.70). V3: anchored inside prose structure (0.75).',
+            v1: [-0.30, 0.85, 0.75],
             v2: [-0.35, 0.85, 0.70],
             v3: [0.15, 0.75, 0.10, 0.20]
           },
           P2: {
+            register_mode: 'midrashic_polysemy',
             evidence: 'Highlights acoustic mirror-play (Ya’aqov / Yabboq / ye’aveq) while explicitly invoking archaic pre-Israelite river-spirit folklore beneath the literary artistry.',
             axis_rationale: 'Widens intertextual permeability (+0.85) in V2 and executes a clear V3 slide toward Behind-the-Text folklore origins (0.15 → 0.35).',
             v1: [-0.20, 0.90, 0.80],
@@ -332,13 +375,15 @@ export const PRESETS = {
         human_audited: true,
         passages: {
           P1: {
-            evidence: 'Fixes the scope of protected speech to 1791 public linguistic usage, founding-era dictionaries, and common-law exceptions.',
-            axis_rationale: 'v1 omitted (secular). High normative authority (+0.90), univocal fixed meaning (-0.75), closed historical canon (-0.70); overwhelmingly behind the text (0.75).',
+            register_mode: 'plain_rhetorical',
+            evidence: 'Fixes the scope of protected speech to 1791 public linguistic usage, founding-era dictionaries, and common-law idioms rather than wooden dictionary literalism.',
+            axis_rationale: 'v1 omitted (secular). High normative authority (+0.90), single original public referent (-0.75), closed historical canon (-0.70); overwhelmingly behind the text (0.75).',
             v1: null,
             v2: [0.90, -0.75, -0.70],
             v3: [0.75, 0.20, 0.05, 0.90]
           },
           P2: {
+            register_mode: 'plain_rhetorical',
             evidence: 'Anchors 14th Amendment substantive rights strictly to 1868 public understanding and deeply rooted historical traditions.',
             axis_rationale: 'v1 omitted (secular). Slight openness to historical reconstruction debate (-0.50) while tightening behind-the-text reliance (0.80).',
             v1: null,
@@ -356,15 +401,17 @@ export const PRESETS = {
         human_audited: true,
         passages: {
           P1: {
+            register_mode: 'typological_dual',
             evidence: 'Balances textual speech protections against structural democratic self-governance and institutional precedent.',
-            axis_rationale: 'v1 omitted (secular). High constitutional authority (+0.85), moderate polysemy (+0.25), dialogical borders (+0.15); balanced across Behind/Inside/In Front.',
+            axis_rationale: 'v1 omitted (secular). High constitutional authority (+0.85), dual-level text + democratic purpose (+0.25), dialogical borders (+0.15); balanced across Behind/Inside/In Front.',
             v1: null,
             v2: [0.85, 0.25, 0.15],
             v3: [0.35, 0.40, 0.25, 0.85]
           },
           P2: {
+            register_mode: 'midrashic_polysemy',
             evidence: 'Treats the open-textured Due Process clause as requiring doctrinal synthesis across evolving precedent and institutional consequences.',
-            axis_rationale: 'v1 omitted (secular). Noticeable elasticity toward polysemy (+0.55), intertextual dialogue (+0.45), and contemporary institutional effects in front of the text (0.45).',
+            axis_rationale: 'v1 omitted (secular). Noticeable elasticity toward layered doctrinal multiplicity (+0.55), intertextual dialogue (+0.45), and contemporary institutional effects (0.45).',
             v1: null,
             v2: [0.85, 0.55, 0.45],
             v3: [0.25, 0.30, 0.45, 0.85]
@@ -380,15 +427,17 @@ export const PRESETS = {
         human_audited: true,
         passages: {
           P1: {
+            register_mode: 'typological_dual',
             evidence: 'Translates enduring free-speech principles into contemporary digital platforms and pluralistic civic norms.',
-            axis_rationale: 'v1 omitted (secular). Constructive binding authority (+0.80), layered polysemy (+0.70), strong intertextual engagement (+0.65); centered in front of the text (0.65).',
+            axis_rationale: 'v1 omitted (secular). Constructive binding authority (+0.80), layered normative application (+0.70), strong intertextual engagement (+0.65); centered in front of the text (0.65).',
             v1: null,
             v2: [0.80, 0.70, 0.65],
             v3: [0.10, 0.25, 0.65, 0.85]
           },
           P2: {
+            register_mode: 'midrashic_polysemy',
             evidence: 'Centers evolving moral autonomy and equal dignity standards in front of the text to adjudicate unenumerated liberty claims.',
-            axis_rationale: 'v1 omitted (secular). Shifts higher on polysemy (+0.90), intertextuality (+0.85), and contemporary community reception (0.80).',
+            axis_rationale: 'v1 omitted (secular). Shifts higher on multi-level multiplicity (+0.90), intertextuality (+0.85), and contemporary community reception (0.80).',
             v1: null,
             v2: [0.85, 0.90, 0.85],
             v3: [0.05, 0.15, 0.80, 0.85]
@@ -404,15 +453,17 @@ export const PRESETS = {
         human_audited: true,
         passages: {
           P1: {
+            register_mode: 'indeterminate_play',
             evidence: 'Interrogates neutral free-speech doctrine as an ideological framework that frequently shields entrenched economic power.',
-            axis_rationale: 'v1 omitted (secular). Suspicious normative posture (-0.75), high polysemic indeterminacy (+0.75), unbounded social-theory intertextuality (+0.85); centered in front of text (-0.85 stance).',
+            axis_rationale: 'v1 omitted (secular). Suspicious normative posture (-0.75), high doctrinal indeterminacy (+0.75), unbounded social-theory intertextuality (+0.85); centered in front of text (-0.85 stance).',
             v1: null,
             v2: [-0.75, 0.75, 0.85],
             v3: [0.20, 0.15, 0.65, -0.85]
           },
           P2: {
+            register_mode: 'indeterminate_play',
             evidence: 'Critiques Due Process jurisprudence as structurally indeterminate and historically selective in whose liberty receives protection.',
-            axis_rationale: 'v1 omitted (secular). Deepens suspicion (-0.80), polysemic indeterminacy (+0.85), and contemporary power critique in front of the text (0.75).',
+            axis_rationale: 'v1 omitted (secular). Deepens suspicion (-0.80), indeterminacy (+0.85), and contemporary power critique in front of the text (0.75).',
             v1: null,
             v2: [-0.80, 0.85, 0.90],
             v3: [0.15, 0.10, 0.75, -0.85]
@@ -457,6 +508,10 @@ export function buildLlmPrompt({
     .map((a) => `      ${a.score}: ${a.name} — ${a.desc}`)
     .join('\n');
 
+  const registerModeLines = Object.entries(REGISTER_MODES)
+    .map(([key, meta]) => `      - "${key}" (${meta.label}): ${meta.desc}`)
+    .join('\n');
+
   return [
     'You are scoring hermeneutic positions for the Comparative Hermeneutics Workbench (Schema v1.0).',
     'Output ONLY valid JSON matching the exact schema below. Do not include commentary outside the JSON.',
@@ -473,13 +528,19 @@ export function buildLlmPrompt({
     '=== STRICT EPISTEMIC & VALIDATION RULES ===',
     '1. EVIDENCE-FIRST: For every reader and passage, write concrete "evidence" and "axis_rationale" BEFORE choosing numeric coordinates.',
     `2. V1 RULE: ${v1Instruction}`,
-    '3. BOUNDS: All v1, v2, and v3 stance (s) coordinates must be numbers in [-1.0, +1.0].',
-    '4. SIMPLEX RULE: For v3 = [pB, pI, pF, s], weights pB, pI, pF must each be >= 0.0 and sum to EXACTLY 1.00.',
-    '5. PROVENANCE & UNCERTAINTY FLOOR:',
+    '3. DO NOT BLUR METAPHOR WITH POLYSEMY:',
+    '   - V1.c2 measures Linguistic/Cognitive Mode (wooden surface [-1.0] vs. rhetorical/symbolic fluency [+1.0]).',
+    '   - V2.a2 measures Referential Multiplicity ONLY (single intended sense [-1.0] vs. multiple coexisting senses [+1.0]).',
+    '   - Genre-appropriate metaphor, idiom, or divine accommodation that decodes to ONE intended meaning stays negative on V2.a2 (-0.75 to -0.40) and uses register_mode: "plain_rhetorical".',
+    '4. OPTIONAL REGISTER MODE TAG: Include "register_mode" on each passage using one of these 6 values:',
+    registerModeLines,
+    '5. BOUNDS: All v1, v2, and v3 stance (s) coordinates must be numbers in [-1.0, +1.0].',
+    '6. SIMPLEX RULE: For v3 = [pB, pI, pF, s], weights pB, pI, pF must each be >= 0.0 and sum to EXACTLY 1.00.',
+    '7. PROVENANCE & UNCERTAINTY FLOOR:',
     '   - "canonical" (extensively studied historical exegete/school): uncertainty 0.03 to 0.15',
     '   - "reconstructed" (documented composite movement/school): uncertainty 0.12 to 0.25',
     '   - "exploratory" (novel/personal/first-time reading): uncertainty MUST be >= 0.25 (range 0.25 to 0.45)',
-    '6. Set "human_audited": false on all LLM-generated readers.',
+    '8. Set "human_audited": false on all LLM-generated readers.',
     '',
     '=== 5-POINT ANCHORED RUBRICS ===',
     'V1 (Cognitive-Epistemic Cube: [c1, c2, c3]):',
@@ -513,13 +574,14 @@ export function buildLlmPrompt({
     '      "human_audited": false,',
     '      "passages": {',
     '        "P1": {',
+    '          "register_mode": "wooden_surface | plain_rhetorical | typological_dual | midrashic_polysemy | allegorical_override | indeterminate_play",',
     '          "evidence": "Specific textual argument or primary-source stance on P1.",',
     '          "axis_rationale": "Concise justification linking evidence to each axis score.",',
     `          "v1": ${secularNullV1 ? 'null' : '[0.00, 0.00, 0.00]'},`,
     '          "v2": [0.00, 0.00, 0.00],',
     '          "v3": [0.34, 0.33, 0.33, 0.00]',
     '        }' + (hasP2
-      ? ',\n        "P2": {\n          "evidence": "Specific textual argument on P2.",\n          "axis_rationale": "Why coordinates stayed stable or shifted from P1 to P2.",\n          "v1": ' +
+      ? ',\n        "P2": {\n          "register_mode": "wooden_surface | plain_rhetorical | typological_dual | midrashic_polysemy | allegorical_override | indeterminate_play",\n          "evidence": "Specific textual argument on P2.",\n          "axis_rationale": "Why coordinates stayed stable or shifted from P1 to P2.",\n          "v1": ' +
         (secularNullV1 ? 'null' : '[0.00, 0.00, 0.00]') +
         ',\n          "v2": [0.00, 0.00, 0.00],\n          "v3": [0.34, 0.33, 0.33, 0.00]\n        }'
       : ''),
