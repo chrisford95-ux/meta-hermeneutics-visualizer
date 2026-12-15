@@ -2,7 +2,8 @@ import {
   DEFAULT_MODELS,
   EXPLORATORY_UNCERTAINTY_FLOOR,
   MAX_PASSAGES,
-  PROVENANCE_TIERS
+  PROVENANCE_TIERS,
+  REGISTER_MODES
 } from './presets.js';
 
 const SQRT3 = Math.sqrt(3);
@@ -398,6 +399,23 @@ export function validateDataset(rawInput) {
 
         const axisRationale = typeof entry.axis_rationale === 'string' ? entry.axis_rationale.trim() : '';
 
+        // Optional register_mode (100% backward compatible when omitted or null)
+        let registerMode = null;
+        if (entry.register_mode !== undefined && entry.register_mode !== null && entry.register_mode !== '') {
+          if (typeof entry.register_mode === 'string') {
+            const candidate = entry.register_mode.trim().toLowerCase();
+            if (REGISTER_MODES[candidate]) {
+              registerMode = candidate;
+            } else {
+              repairs.push(
+                `${id}.${pid}.register_mode: unrecognized value "${entry.register_mode}" ignored (valid: ${Object.keys(REGISTER_MODES).join(', ')}).`
+              );
+            }
+          } else {
+            repairs.push(`${id}.${pid}.register_mode: non-string value ignored.`);
+          }
+        }
+
         // V1 (nullable for secular texts)
         let v1 = entry.v1;
         if (v1 === undefined) {
@@ -459,6 +477,7 @@ export function validateDataset(rawInput) {
         }
 
         normReaderPassages[pid] = {
+          ...(registerMode ? { register_mode: registerMode } : {}),
           evidence,
           axis_rationale: axisRationale,
           v1,
