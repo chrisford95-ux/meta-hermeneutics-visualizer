@@ -4,6 +4,7 @@ import {
   PRESETS,
   PRISM_ALLOCATION_RUBRIC,
   PROVENANCE_TIERS,
+  REGISTER_MODES,
   buildLlmPrompt
 } from './presets.js';
 import {
@@ -16,6 +17,14 @@ import {
   validateDataset
 } from './validator.js';
 import { HermeneuticsScene, getCameraPresetsForModel } from './scene3d.js';
+import {
+  AuditDrawerController,
+  clearWorkspace,
+  computeLiveAdvisories,
+  formatSavedTime,
+  loadSavedWorkspace,
+  saveWorkspace
+} from './audit.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -31,9 +40,17 @@ function fmtNum(n) {
   return (n >= 0 ? '+' : '') + n.toFixed(2);
 }
 
+function renderRegisterModeBadge(modeKey, prefix = '') {
+  if (!modeKey || !REGISTER_MODES[modeKey]) return '';
+  const meta = REGISTER_MODES[modeKey];
+  const label = prefix ? `${prefix}: ${meta.label}` : meta.label;
+  return `<span class="badge" style="color:${meta.color}; border-color:${meta.color}66;" title="${escapeHtml(meta.desc)}">${escapeHtml(label)}</span>`;
+}
+
 const state = {
   presetKey: 'genesis',
   customDataset: null,
+  savedOverrides: {},
   dataset: null,
   modelsConfig: null,
   warnings: [],
@@ -44,10 +61,12 @@ const state = {
   activeEvidencePassage: 'P1',
   activeRubricTab: 'v2',
   keyCollapsed: false,
-  morphAnimId: null
+  morphAnimId: null,
+  autosaveTimer: null
 };
 
 let scene3d = null;
+let auditDrawer = null;
 
 function init() {
   $('app-version').textContent = APP_VERSION;
@@ -57,8 +76,7 @@ function init() {
     $('viewport-wrap'),
     $('labels-layer'),
     (clickedReaderId) => {
-      if (!clickedReaderId) return;
-      if (clickedReaderId === state.selectedId) return;
+      if (!clickedReaderId || clickedReaderId === state.selectedId) return;
       state.selectedId = clickedReaderId;
       if (state.compareId === state.selectedId) {
         const other = state.dataset.readers.find((r) => r.id !== state.selectedId);
@@ -66,12 +84,147 @@ function init() {
       }
       syncSelectors();
       renderSceneAndInspector();
+      if (auditDrawer?.isOpen()) auditDrawer.render();
     }
   );
 
+  auditDrawer = new AuditDrawerController({
+    drawerEl: $('audit-drawer'),
+    subtitleEl: $('audit-subtitle'),
+    readerSelectEl: $('audit-reader-select'),
+    tabP1El: $('audit-tab-p1'),
+    tabP2El: $('audit-tab-p2'),
+    bodyEl: $('audit-body'),
+    saveStatusEl: $('audit-save-status'),
+    closeBtnEl: $('btn-close-audit'),
+    resetBtnEl: $('btn-reset-study'),
+    getState: () => state,
+    onSelectReader: (readerId) => {
+      state.selectedId = readerId;
+      if (state.compareId === state.selectedId) {
+        const other = state.dataset.readers.find((r) => r.id !== state.selectedId);
+        state.compareId = other ? other.id : state.selectedId;
+      }
+      syncSelectors();
+      renderSceneAndInspector();
+      auditDrawer.render();
+    },
+    onSelectPassage: (pid) => {
+      state.activeEvidencePassage = pid;
+      if (state.dataset.passages.length > 1) {
+        state.morphT = pid === 'P2' ? 1.0 : 0.0;
+        $('morph-slider').value = String(Math.round(state.morphT * 100));
+      }
+      renderSceneAndInspector();
+    },
+    onMutate: (opts = {}) => {
+      state.warnings = computeLiveAdvisories(state.dataset);
+      renderAdvisoryBanner();
+
+      if (opts.v1Changed) {
+        const hasV1 = datasetHasV1(state.dataset);
+        $('tab-v1-badge').classList.toggle('hidden', hasV1);
+        $('v1-empty-banner').classList.toggle('hidden', !(state.activeModel === 'v1' && !hasV1));
+      }
+
+      renderSceneAndInspector();
+      scheduleAutosave();
+    },
+    onResetStudy: () => resetCurrentStudyEdits()
+  });
+
+  // Restore any localStorage autosaved edits before initial load
+  const saved = loadSavedWorkspace();
+  let startKey = 'genesis';
+  if (saved) {
+    state.savedOverrides = saved.overrides || {};
+    if (saved.customDataset) {
+      const checkCustom = validateDataset(saved.customDataset);
+      if (checkCustom.ok) state.customDataset = checkCustom.dataset;
+    }
+    if (saved.activePresetKey === 'custom' && state.customDataset) {
+      startKey = 'custom';
+    } else if (PRESETS[saved.activePresetKey]) {
+      startKey = saved.activePresetKey;
+    }
+    const timeStr = formatSavedTime(saved.savedAt);
+    updateAutosaveIndicators(timeStr ? `Restored local save (${timeStr})` : 'Restored local save', false);
+  }
+
   populatePresetSelect();
   bindEvents();
-  loadPreset('genesis');
+  loadPreset(startKey, false);
+}
+
+function updateAutosaveIndicators(text, isSaving = false) {
+  const pill = $('autosave-pill');
+  if (!text) {
+    pill.classList.add('hidden');
+  } else {
+    pill.textContent = text;
+    pill.classList.remove('hidden');
+    pill.classList.toggle('saving', isSaving);
+  }
+  auditDrawer?.setSaveStatus(text || 'Autosave active');
+}
+
+function persistWorkspaceNow() {
+  if (state.presetKey === 'custom') {
+    state.customDataset = structuredClone(state.dataset);
+  } else {
+    state.savedOverrides[state.presetKey] = structuredClone(state.dataset);
+  }
+  const res = saveWorkspace({
+    activePresetKey: state.presetKey,
+    customDataset: state.customDataset,
+    overrides: state.savedOverrides
+  });
+  if (res.ok) {
+    const timeStr = formatSavedTime(res.savedAt);
+    updateAutosaveIndicators(`Saved locally · ${timeStr}`, false);
+  } else {
+    updateAutosaveIndicators('Local save unavailable', true);
+  }
+}
+
+function scheduleAutosave() {
+  updateAutosaveIndicators('Saving locally…', true);
+  if (state.autosaveTimer) clearTimeout(state.autosaveTimer);
+  state.autosaveTimer = setTimeout(() => {
+    state.autosaveTimer = null;
+    persistWorkspaceNow();
+  }, 260);
+}
+
+function resetCurrentStudyEdits() {
+  const label = state.presetKey === 'custom'
+    ? 'remove your imported custom study from local storage and return to Genesis'
+    : `reset "${state.dataset.project}" back to its default coordinates`;
+  if (!window.confirm(`Are you sure you want to ${label}?`)) return;
+
+  if (state.presetKey === 'custom') {
+    state.customDataset = null;
+    state.presetKey = 'genesis';
+  } else {
+    delete state.savedOverrides[state.presetKey];
+  }
+
+  const hasRemaining = Boolean(state.customDataset) || Object.keys(state.savedOverrides).length > 0;
+  if (hasRemaining) {
+    saveWorkspace({
+      activePresetKey: state.presetKey,
+      customDataset: state.customDataset,
+      overrides: state.savedOverrides
+    });
+    updateAutosaveIndicators('Study reset to default', false);
+  } else {
+    clearWorkspace();
+    updateAutosaveIndicators('', false);
+  }
+
+  populatePresetSelect();
+  loadPreset(state.presetKey, false);
+  if (auditDrawer?.isOpen()) auditDrawer.render();
 }
 
 function populatePresetSelect() {
@@ -80,7 +233,8 @@ function populatePresetSelect() {
   for (const [key, preset] of Object.entries(PRESETS)) {
     const opt = document.createElement('option');
     opt.value = key;
-    opt.textContent = preset.project;
+    const editedMark = state.savedOverrides[key] ? ' (Edited)' : '';
+    opt.textContent = `${preset.project}${editedMark}`;
     select.appendChild(opt);
   }
   if (state.customDataset) {
@@ -92,9 +246,17 @@ function populatePresetSelect() {
   select.value = state.presetKey;
 }
 
-function loadPreset(key) {
+function loadPreset(key, persistSelection = true) {
   state.presetKey = key;
-  const raw = key === 'custom' && state.customDataset ? state.customDataset : PRESETS[key];
+  let raw;
+  if (key === 'custom' && state.customDataset) {
+    raw = state.customDataset;
+  } else if (state.savedOverrides[key]) {
+    raw = state.savedOverrides[key];
+  } else {
+    raw = PRESETS[key];
+  }
+
   const result = validateDataset(raw);
   if (!result.ok) {
     console.error('Preset validation failed:', result.errors);
@@ -102,12 +264,21 @@ function loadPreset(key) {
   }
   applyValidatedDataset(result);
   $('preset-select').value = key;
+
+  if (persistSelection && (state.customDataset || Object.keys(state.savedOverrides).length > 0)) {
+    saveWorkspace({
+      activePresetKey: state.presetKey,
+      customDataset: state.customDataset,
+      overrides: state.savedOverrides
+    });
+  }
+  if (auditDrawer?.isOpen()) auditDrawer.render();
 }
 
 function applyValidatedDataset(result) {
   state.dataset = result.dataset;
   state.modelsConfig = mergeModelsConfig(result.dataset.models);
-  state.warnings = result.warnings || [];
+  state.warnings = computeLiveAdvisories(state.dataset);
 
   const hasV1 = datasetHasV1(state.dataset);
   $('tab-v1-badge').classList.toggle('hidden', hasV1);
@@ -116,7 +287,6 @@ function applyValidatedDataset(result) {
     state.activeModel = 'v2';
   }
 
-  // Smart default reader selection
   const ids = state.dataset.readers.map((r) => r.id);
   if (ids.includes('calvin') && ids.includes('frei')) {
     state.selectedId = 'calvin';
@@ -188,6 +358,7 @@ function switchModel(modelId, instantCamera = false) {
 
   renderAxisKey();
   renderSceneAndInspector();
+  if (auditDrawer?.isOpen()) auditDrawer.render();
 }
 
 function renderCameraPresets(modelId) {
@@ -312,18 +483,32 @@ function renderInspector() {
     return;
   }
 
+  const hasTwoPassages = state.dataset.passages.length > 1;
   const provClass = `badge-${readerA.provenance}`;
   const auditClass = readerA.human_audited ? 'badge-audited' : 'badge-unaudited';
   const auditLabel = readerA.human_audited ? 'Human Audited' : 'Unaudited LLM';
+
+  // Optional register_mode badge (tracks P1 -> P2 morph position when present)
+  const modeP1 = readerA.passages?.P1?.register_mode || null;
+  const modeP2 = hasTwoPassages ? (readerA.passages?.P2?.register_mode || null) : null;
+  let registerBadgeHtml = '';
+  if (hasTwoPassages && modeP1 && modeP2 && modeP1 !== modeP2) {
+    const activePid = state.morphT >= 0.5 ? 'P2' : 'P1';
+    const activeMode = activePid === 'P2' ? modeP2 : modeP1;
+    registerBadgeHtml = renderRegisterModeBadge(activeMode, `${activePid} Mode`);
+  } else {
+    const activeMode = (hasTwoPassages && state.morphT >= 0.5 ? modeP2 : modeP1) || modeP1 || modeP2;
+    registerBadgeHtml = renderRegisterModeBadge(activeMode, 'Mode');
+  }
 
   metaEl.innerHTML = `
     ${readerA.school ? `<span class="badge">${escapeHtml(readerA.school)}</span>` : ''}
     <span class="badge ${provClass}">${escapeHtml(PROVENANCE_TIERS[readerA.provenance].label)}</span>
     <span class="badge">u = ${readerA.uncertainty.toFixed(2)}</span>
     <span class="badge ${auditClass}">${auditLabel}</span>
+    ${registerBadgeHtml}
   `;
 
-  const hasTwoPassages = state.dataset.passages.length > 1;
   const vecA1 = getReaderVec(readerA, 'P1', state.activeModel);
   const vecA2 = hasTwoPassages ? getReaderVec(readerA, 'P2', state.activeModel) : null;
   const vecAAct = vecA2 ? interpolateVec(state.activeModel, vecA1, vecA2, state.morphT) : vecA1;
@@ -411,12 +596,21 @@ function renderEvidenceBox(readerA, readerB) {
     return;
   }
 
+  const modeBadgeA = renderRegisterModeBadge(entryA.register_mode);
+  const modeBadgeB = entryB ? renderRegisterModeBadge(entryB.register_mode) : '';
+
   box.innerHTML = `
-    <p><span class="evidence-label">${escapeHtml(readerA.name)} · ${pid} Evidence</span><br/>${escapeHtml(entryA.evidence)}</p>
+    <p>
+      <span class="evidence-label">${escapeHtml(readerA.name)} · ${pid} Evidence</span> ${modeBadgeA}<br/>
+      ${escapeHtml(entryA.evidence)}
+    </p>
     ${entryA.axis_rationale ? `<p><span class="evidence-label">Axis Rationale</span><br/>${escapeHtml(entryA.axis_rationale)}</p>` : ''}
     ${
       entryB
-        ? `<p style="border-top:1px solid var(--border); padding-top:6px; margin-top:8px;"><span class="evidence-label">${escapeHtml(readerB.name)} · ${pid} Evidence</span><br/>${escapeHtml(entryB.evidence)}</p>`
+        ? `<p style="border-top:1px solid var(--border); padding-top:6px; margin-top:8px;">
+            <span class="evidence-label">${escapeHtml(readerB.name)} · ${pid} Evidence</span> ${modeBadgeB}<br/>
+            ${escapeHtml(entryB.evidence)}
+          </p>`
         : ''
     }
   `;
@@ -490,6 +684,7 @@ function renderElasticityList() {
       }
       syncSelectors();
       renderSceneAndInspector();
+      if (auditDrawer?.isOpen()) auditDrawer.render();
     });
   });
 }
@@ -587,6 +782,31 @@ function renderRubricModal() {
   }
 
   const spec = state.modelsConfig[tab];
+  const registerModeTable = tab === 'v2'
+    ? `
+      <table class="rubric-table">
+        <thead>
+          <tr>
+            <th style="width:185px">Optional <code>register_mode</code></th>
+            <th style="width:155px">Badge Label</th>
+            <th>Operational Meaning (non-spatial tag; clarifies linguistic mode when <code>v1: null</code>)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${Object.entries(REGISTER_MODES)
+            .map(
+              ([key, m]) => `
+                <tr>
+                  <td class="rubric-score-cell">${escapeHtml(key)}</td>
+                  <td>${renderRegisterModeBadge(key)}</td>
+                  <td>${escapeHtml(m.desc)}</td>
+                </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>`
+    : '';
+
   body.innerHTML = `
     <p class="modal-intro">${escapeHtml(spec.subtitle)}</p>
     ${spec.axes
@@ -614,7 +834,8 @@ function renderRubricModal() {
             </tbody>
           </table>`
       )
-      .join('')}`;
+      .join('')}
+    ${registerModeTable}`;
 }
 
 // Modal 2: LLM Prompt Bridge
@@ -693,6 +914,8 @@ function runPreflightImport() {
   state.presetKey = 'custom';
   populatePresetSelect();
   applyValidatedDataset(result);
+  persistWorkspaceNow();
+  if (auditDrawer?.isOpen()) auditDrawer.render();
 
   out.innerHTML = `
     <h4 class="pf-ok">Pre-Flight Passed — Loaded "${escapeHtml(result.dataset.project)}" (${result.dataset.readers.length} readers)</h4>
@@ -723,7 +946,13 @@ function exportActiveJson() {
 }
 
 function bindEvents() {
-  $('preset-select').addEventListener('change', (e) => loadPreset(e.target.value));
+  $('preset-select').addEventListener('change', (e) => loadPreset(e.target.value, true));
+
+  $('btn-open-audit').addEventListener('click', () => {
+    if (auditDrawer.isOpen()) auditDrawer.close();
+    else auditDrawer.open();
+  });
+  $('btn-card-audit').addEventListener('click', () => auditDrawer.open(state.activeEvidencePassage));
 
   document.querySelectorAll('.tab-btn[data-model]').forEach((btn) => {
     btn.addEventListener('click', () => switchModel(btn.dataset.model, false));
@@ -763,6 +992,7 @@ function bindEvents() {
   $('reader-select').addEventListener('change', (e) => {
     state.selectedId = e.target.value;
     renderSceneAndInspector();
+    if (auditDrawer?.isOpen()) auditDrawer.render();
   });
 
   $('compare-select').addEventListener('change', (e) => {
@@ -801,7 +1031,7 @@ function bindEvents() {
   // Export
   $('btn-export-json').addEventListener('click', exportActiveJson);
 
-  // Close modals
+  // Close modals (or Audit Drawer if no modal is open)
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
     btn.addEventListener('click', () => $(btn.dataset.closeModal).classList.add('hidden'));
   });
@@ -811,8 +1041,12 @@ function bindEvents() {
     });
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
+    if (e.key !== 'Escape') return;
+    const openModals = [...document.querySelectorAll('.modal-backdrop:not(.hidden)')];
+    if (openModals.length > 0) {
+      openModals.forEach((m) => m.classList.add('hidden'));
+    } else if (auditDrawer?.isOpen()) {
+      auditDrawer.close();
     }
   });
 }
